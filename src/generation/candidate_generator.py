@@ -71,14 +71,16 @@ def generate_candidates(question_record):
                 seed=seed
             )
 
-            sql = clean_sql(
-                result["raw_output"]
-            )
+            sql = result["sql"]
 
             candidate = {
                 "candidate_id": candidate_id,
                 "sql": sql,
-                "status": "GENERATED",
+                "status": (
+                    "GENERATED"
+                    if sql
+                    else "GENERATION_FAILED"
+                ),
                 **result
             }
 

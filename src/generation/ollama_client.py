@@ -1,5 +1,6 @@
 import os
 import time
+import json
 
 import ollama
 
@@ -9,7 +10,7 @@ load_dotenv()
 
 MODEL_NAME = os.getenv(
     "MODEL_NAME",
-    "qwen3:4b"
+    "qwen2.5-coder:3b"
 )
 
 OLLAMA_HOST = os.getenv(
@@ -24,6 +25,17 @@ client = ollama.Client(
     timeout=180
 )
 
+OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "sql": {
+            "type": "string"
+        }
+    },
+    "required": ["sql"],
+    "additionalProperties": False
+}
+
 
 def generate_sql(prompt, seed=42):
 
@@ -31,13 +43,25 @@ def generate_sql(prompt, seed=42):
 
     response = client.chat(
         model=MODEL_NAME,
+
         messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a PostgreSQL query generator. "
+                    "Return a JSON object with one field "
+                    "named sql containing the SQL query. "
+                    "Do not include explanations."
+                )
+            },
             {
                 "role": "user",
                 "content": prompt
             }
         ],
-        think=False,
+
+        format=OUTPUT_SCHEMA,
+
         options={
             "temperature": TEMPERATURE,
             "seed": seed,
@@ -52,14 +76,35 @@ def generate_sql(prompt, seed=42):
 
     raw_output = response.message.content or ""
 
+    try:
+
+        parsed = json.loads(raw_output)
+
+        sql = parsed["sql"].strip()
+
+    except (json.JSONDecodeError, KeyError,
+            TypeError, AttributeError):
+
+        sql = ""
+
     return {
         "model": MODEL_NAME,
         "temperature": TEMPERATURE,
         "seed": seed,
-        "raw_output": raw_output.strip(),
+        "raw_output": raw_output,
+        "sql": sql,
+
+        "done_reason": getattr(
+            response,
+            "done_reason",
+            None
+        ),
+
         "generation_time_seconds": round(
             elapsed_time, 3
         ),
+
         "prompt_tokens": response.prompt_eval_count,
+
         "completion_tokens": response.eval_count
     }

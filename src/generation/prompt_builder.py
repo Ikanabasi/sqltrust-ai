@@ -60,8 +60,8 @@ RULES:
 3. Use appropriate joins and aggregations.
 4. Do not modify the database.
 5. Do not invent tables or columns.
-6. Return only the SQL query.
-7. Do not include explanations or markdown.
+6. Return a JSON object containing one field named sql.
+7. The sql field must contain only the SQL query.
 8. Use the evidence when relevant.
 
 DATABASE DOMAIN:
