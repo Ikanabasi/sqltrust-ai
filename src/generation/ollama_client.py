@@ -1,10 +1,35 @@
+import os
+import time
+
 import ollama
 
-MODEL_NAME = "qwen3:4b"
+from dotenv import load_dotenv
+
+load_dotenv()
+
+MODEL_NAME = os.getenv(
+    "MODEL_NAME",
+    "qwen3:4b"
+)
+
+OLLAMA_HOST = os.getenv(
+    "OLLAMA_HOST",
+    "http://localhost:11434"
+)
+
+TEMPERATURE = 0.7
+
+client = ollama.Client(
+    host=OLLAMA_HOST,
+    timeout=180
+)
 
 
-def generate_sql(prompt: str) -> str:
-    response = ollama.chat(
+def generate_sql(prompt, seed=42):
+
+    start_time = time.perf_counter()
+
+    response = client.chat(
         model=MODEL_NAME,
         messages=[
             {
@@ -14,37 +39,27 @@ def generate_sql(prompt: str) -> str:
         ],
         think=False,
         options={
-            "temperature": 0.7
+            "temperature": TEMPERATURE,
+            "seed": seed,
+            "num_ctx": 8192,
+            "num_predict": 512
         }
     )
 
-    return response.message.content.strip()
+    elapsed_time = (
+        time.perf_counter() - start_time
+    )
 
+    raw_output = response.message.content or ""
 
-if __name__ == "__main__":
-
-    prompt = """
-    You are a PostgreSQL expert.
-
-    Database schema:
-
-    customers(customer_id, customer_name)
-    orders(order_id, customer_id, amount)
-
-    orders.customer_id references
-    customers.customer_id.
-
-    Question:
-    What is the total order amount for each
-    customer who has placed an order?
-
-    Return only the SQL query.
-    """
-
-    print("Model:", MODEL_NAME)
-    print("\nGenerating SQL...\n")
-
-    sql = generate_sql(prompt)
-
-    print("Generated SQL:")
-    print(sql)
+    return {
+        "model": MODEL_NAME,
+        "temperature": TEMPERATURE,
+        "seed": seed,
+        "raw_output": raw_output.strip(),
+        "generation_time_seconds": round(
+            elapsed_time, 3
+        ),
+        "prompt_tokens": response.prompt_eval_count,
+        "completion_tokens": response.eval_count
+    }
