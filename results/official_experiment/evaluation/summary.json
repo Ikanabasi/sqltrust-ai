@@ -1,0 +1,78 @@
+{
+    "split": "evaluation",
+    "processed_questions": 200,
+    "evaluable_questions": 200,
+    "reference_failures": 0,
+    "conditions": {
+        "A": {
+            "total_questions": 200,
+            "accepted_answers": 193,
+            "correct_answers": 51,
+            "incorrect_answers": 142,
+            "abstained_questions": 7,
+            "accuracy": 0.26424870466321243,
+            "coverage": 0.965,
+            "correct_answer_yield": 0.255
+        },
+        "B": {
+            "total_questions": 200,
+            "accepted_answers": 159,
+            "correct_answers": 73,
+            "incorrect_answers": 86,
+            "abstained_questions": 41,
+            "accuracy": 0.4591194968553459,
+            "coverage": 0.795,
+            "correct_answer_yield": 0.365
+        },
+        "C": {
+            "total_questions": 200,
+            "accepted_answers": 159,
+            "correct_answers": 76,
+            "incorrect_answers": 83,
+            "abstained_questions": 41,
+            "accuracy": 0.4779874213836478,
+            "coverage": 0.795,
+            "correct_answer_yield": 0.38
+        },
+        "D_40": {
+            "total_questions": 200,
+            "accepted_answers": 111,
+            "correct_answers": 66,
+            "incorrect_answers": 45,
+            "abstained_questions": 89,
+            "accuracy": 0.5945945945945946,
+            "coverage": 0.555,
+            "correct_answer_yield": 0.33
+        },
+        "D_60": {
+            "total_questions": 200,
+            "accepted_answers": 85,
+            "correct_answers": 56,
+            "incorrect_answers": 29,
+            "abstained_questions": 115,
+            "accuracy": 0.6588235294117647,
+            "coverage": 0.425,
+            "correct_answer_yield": 0.28
+        },
+        "D_80": {
+            "total_questions": 200,
+            "accepted_answers": 56,
+            "correct_answers": 40,
+            "incorrect_answers": 16,
+            "abstained_questions": 144,
+            "accuracy": 0.7142857142857143,
+            "coverage": 0.28,
+            "correct_answer_yield": 0.2
+        },
+        "D_100": {
+            "total_questions": 200,
+            "accepted_answers": 30,
+            "correct_answers": 25,
+            "incorrect_answers": 5,
+            "abstained_questions": 170,
+            "accuracy": 0.8333333333333334,
+            "coverage": 0.15,
+            "correct_answer_yield": 0.125
+        }
+    }
+}

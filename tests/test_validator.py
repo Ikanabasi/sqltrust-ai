@@ -196,3 +196,32 @@ def test_prohibited_functions(sql):
     assert result["valid"] is False, result
 
     assert result["checks"]["safety"] == "FAILED"
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        """
+        SELECT DATE('2014-09-01')
+        FROM account
+        """,
+
+        """
+        SELECT SPLIT_PART('12:30:45', ':', 1)
+        FROM account
+        """,
+
+        """
+        SELECT account_id
+        FROM account
+        WHERE EXISTS (
+            SELECT 1
+            FROM loan
+        )
+        """
+    ]
+)
+def test_additional_benchmark_expressions(sql):
+
+    result = validate_sql(sql, SCHEMA)
+
+    assert result["valid"] is True, result

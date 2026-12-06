@@ -1,0 +1,12 @@
+{
+    "heldout_questions": 200,
+    "heldout_candidates": 1000,
+    "recorded_candidate_timings": 999,
+    "mean_candidate_seconds": 13.16125025025025,
+    "median_candidate_seconds": 11.271,
+    "total_recorded_generation_hours": 3.6522469444444443,
+    "questions_with_complete_timings": 199,
+    "mean_question_generation_seconds": 65.76948743718593,
+    "unanimous_incorrect_development": 2,
+    "unanimous_incorrect_heldout": 5
+}

@@ -37,6 +37,8 @@ ALLOWED_FUNCTIONS = {
     "VARIANCE",
     "STRING_AGG",
     "GROUP_CONCAT",
+    "DATE",
+    "SPLIT_PART",
 
     # Type conversion
     "CAST",
@@ -103,7 +105,8 @@ ALLOWED_FUNCTIONS = {
 ALLOWED_OPERATORS = (
     exp.And,
     exp.Or,
-    exp.Not
+    exp.Not,
+    exp.Exists
 )
 
 

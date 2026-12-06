@@ -13,7 +13,7 @@ from src.validation.safety_validator import validate_safety
 from src.validation.schema_validator import validate_tables
 
 
-MAX_ROWS = 10000
+MAX_ROWS = 100000
 
 TIMEOUT_MS = 10000
 

@@ -1,0 +1,57 @@
+{
+    "experiment": "sqltrust_bird_v1",
+    "selected_at_utc": "2026-11-29T01:50:05.392135+00:00",
+    "development_questions": 100,
+    "target_accuracy": 0.9,
+    "target_met": false,
+    "selection_reason": "PREDETERMINED_FALLBACK",
+    "selected_threshold": 1.0,
+    "development_metrics": {
+        "threshold": 1.0,
+        "accuracy": 0.8666666666666667,
+        "coverage": 0.15,
+        "correct_answer_yield": 0.13,
+        "accepted_answers": 15,
+        "correct_answers": 13
+    },
+    "all_threshold_results": [
+        {
+            "threshold": 0.4,
+            "accuracy": 0.5510204081632653,
+            "coverage": 0.49,
+            "correct_answer_yield": 0.27,
+            "accepted_answers": 49,
+            "correct_answers": 27
+        },
+        {
+            "threshold": 0.6,
+            "accuracy": 0.625,
+            "coverage": 0.4,
+            "correct_answer_yield": 0.25,
+            "accepted_answers": 40,
+            "correct_answers": 25
+        },
+        {
+            "threshold": 0.8,
+            "accuracy": 0.8076923076923077,
+            "coverage": 0.26,
+            "correct_answer_yield": 0.21,
+            "accepted_answers": 26,
+            "correct_answers": 21
+        },
+        {
+            "threshold": 1.0,
+            "accuracy": 0.8666666666666667,
+            "coverage": 0.15,
+            "correct_answer_yield": 0.13,
+            "accepted_answers": 15,
+            "correct_answers": 13
+        }
+    ],
+    "development_manifest": {
+        "split": "development",
+        "model": "qwen2.5-coder:3b",
+        "configuration_hash": "3298b2be1c4c9d958197b1c78aa690e75575380fc65ff762c4836169087c0a86"
+    },
+    "development_summary_sha256": "0d01e88ceae7680a913025f3e706b5e62c843ce7d82544b0ef2b72167236a604"
+}

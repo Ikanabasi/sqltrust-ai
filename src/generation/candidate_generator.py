@@ -9,7 +9,7 @@ from src.generation.prompt_builder import (
     build_prompt
 )
 
-from src.generation.ollama_client import (
+from src.generation.llm_client import (
     generate_sql
 )
 

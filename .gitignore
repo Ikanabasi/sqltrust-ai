@@ -1,9 +1,26 @@
 .venv/
+.venv-ui/
 __pycache__/
 *.pyc
-.env
 .pytest_cache/
 .vscode/
+
+# Credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local data and research files
 data/
 results/
+cloud_backup/
+
+# Backups and logs
+*.dump
+*.zip
 *.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
