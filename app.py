@@ -176,7 +176,7 @@ else:
     decision=next((d for d in record.get('threshold_decisions',[]) if d.get('threshold')==t),None)
     if decision:
         accepted=decision.get('decision')=='ACCEPTED'
-        (st.success if accepted else st.warning)(('Answer accepted' if accepted else 'Answer withheld')+' · '+str(decision.get('reason','')))
+        (st.success if accepted else st.warning)(('Answer accepted' if accepted else 'Not sure - Answer withheld')+' · '+str(decision.get('reason','')))
         if not accepted:
             explanations={'NO_VALID_CANDIDATES':'No candidate passed validation and execution. Inspect the details below or try a question about records in the selected domain.', 'INSUFFICIENT_AGREEMENT':'Not enough candidates returned matching results at this threshold.', 'TIED_GROUPS':'Multiple result groups tied; no answer was selected.'}
             st.info(explanations.get(decision.get('reason'),'The agreement acceptance rule was not satisfied.'))
