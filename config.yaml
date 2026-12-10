@@ -15,7 +15,7 @@ model:
 
 execution:
   timeout_ms: 10000
-  max_rows: 10000
+  max_rows: 100000
   read_only: true
 
 agreement:

@@ -1,10 +1,15 @@
 import json
+import os
+import hmac
+import threading
+from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from frontend.styles import CSS
+from frontend.sensitivity import render_sensitivity, study_data
 from frontend.analytics import kpis, workflow, render_analytics
 from frontend.data_browser import render_browser, render_result, is_schema_question
 from src.cloud_config import (
@@ -43,6 +48,40 @@ def threshold_record():
 def count(split):
     return len(list((EXP/split/'evaluation').glob('question_*.json')))
 
+@st.cache_resource
+def demo_budget():
+    return {"lock": threading.Lock(), "day": None, "used": 0, "busy": False}
+
+
+def reserve_demo_run():
+    budget = demo_budget()
+    with budget["lock"]:
+        today = datetime.now(timezone.utc).date()
+        if budget["day"] != today:
+            budget["day"] = today
+            budget["used"] = 0
+        if budget["busy"] or budget["used"] >= 5:
+            return False
+        budget["used"] += 1
+        budget["busy"] = True
+        return True
+
+
+def release_demo_run():
+    budget = demo_budget()
+    with budget["lock"]:
+        budget["busy"] = False
+
+
+def cloud_live_authorized():
+    expected = os.getenv("DEMO_ACCESS_CODE", "")
+    if not expected:
+        st.info("Live cloud generation is temporarily disabled. Research analytics remain available.")
+        return False
+    entered = st.text_input("Live demo access code", type="password", key="demo_access_code")
+    return bool(entered) and hmac.compare_digest(entered.encode(), expected.encode())
+
+
 st.sidebar.title('SQLTrust AI')
 st.sidebar.caption(
     'CLOUD DEMO EDITION'
@@ -62,6 +101,8 @@ st.sidebar.caption(
     model_label() + " · PostgreSQL"
 )
 st.sidebar.caption('Agreement is not a guarantee of correctness.')
+if is_cloud_mode():
+    st.sidebar.info('Live inference uses the configured cloud AI provider. Research results use two local Ollama models; cloud live inference is separate.')
 frozen = threshold_record().get('selected_threshold')
 if page == 'Overview':
     hero('TEXT-TO-SQL / RESEARCH LAB','Intelligent queries.\nMeasured reliability.','Investigating execution-based agreement and selective abstention across multi-table relational databases.')
@@ -69,6 +110,11 @@ if page == 'Overview':
     active=e if complete else d; m=active.get('conditions',{}).get(f'D_{round(frozen*100)}',{}) if frozen is not None else {}
     total=d.get('processed_questions',0)+e.get('processed_questions',0)
     kpis([('Questions processed',total),('Recorded candidate attempts',5*total),('Held-out accuracy' if complete else 'Development accuracy',pct(m.get('accuracy'))),('Held-out coverage' if complete else 'Development coverage',pct(m.get('coverage')))])
+    study = study_data(ROOT)
+    if study is not None:
+        st.subheader('Model and temperature study')
+        kpis([('Research models',2),('Temperatures',3),('Configurations',6),('Distinct candidate attempts (combined)',2750)])
+        st.caption('50 shared held-out questions; 250 original candidate attempts reused. Original metrics above remain unchanged.')
     st.subheader('Input → Process → Output')
     workflow()
     if complete:
@@ -94,26 +140,33 @@ elif page == 'Research Dashboard':
     st.dataframe(df.style.format({'Accuracy':'{:.2%}','Coverage':'{:.2%}','Yield':'{:.2%}'},na_rep='N/A'),hide_index=True,use_container_width=True)
     st.download_button('Download summary JSON',json.dumps(d,indent=2),file_name=f'{split}_summary.json')
     csv=EXP/split/'question_results.csv'
-    if csv.exists(): st.download_button('Download question results',csv.read_bytes(),file_name=f'{split}_question_results.csv')
+    if not is_cloud_mode() and csv.exists(): st.download_button('Download question results',csv.read_bytes(),file_name=f'{split}_question_results.csv')
     st.caption('Condition A counts unsuccessful first-query attempts as accepted incorrect outcomes under the experimental definition. The 90% development accuracy target was not achieved. Correctness uses the project’s adapted BIRD set-based comparison. Other thresholds on held-out data are supplementary sensitivity analysis.')
     render_analytics(ROOT,split,chart)
+    render_sensitivity(ROOT,chart)
 elif page == 'Experiment Monitor':
     hero('RUN STATUS','Experiment monitor','Read-only monitoring of completed local evaluation files. No generation requests are made here.')
     st.button('Refresh progress')
     for split,total in [('development',100),('evaluation',200)]:
-        n=count(split); st.subheader(split.title()); st.metric('Completed evaluations',f'{n}/{total}'); st.progress(min(n/total,1)); st.caption('File count only; this does not confirm whether the experiment process is currently running.')
+        n=summary(split).get('processed_questions',0) if is_cloud_mode() else count(split); st.subheader(split.title()); st.metric('Completed evaluations',f'{n}/{total}'); st.progress(min(n/total,1)); st.caption('Saved research summary; not a live experiment process.' if is_cloud_mode() else 'File count only; this does not confirm whether the experiment process is currently running.')
+    study = study_data(ROOT)
+    if study is not None:
+        st.subheader('Sensitivity study (saved results)')
+        st.dataframe(study[1][['config','model','temperature','questions','generated']],hide_index=True,use_container_width=True)
     st.caption('Refresh to retrieve current progress.')
 elif page == 'Database Explorer':
     hero('RELATIONAL SCHEMA','Database explorer','Inspect the actual benchmark schema, keys and relationships.')
     try:
-        from src.database.benchmark_loader import get_database_ids
         from src.database.schema_extractor import get_database_schema
         domain=st.selectbox('Database domain',available_domains())
         if domain and st.button('Inspect schema',type='primary'):
             st.session_state['schema_view']=(domain,get_database_schema(domain))
         if 'schema_view' in st.session_state and st.session_state['schema_view'][0]==domain:
             schema=st.session_state['schema_view'][1]; st.metric('Tables',len(schema))
-            render_browser(domain, schema, go_to_question)
+            if is_cloud_mode():
+                st.caption('Cloud explorer displays schema metadata only. Raw records and bulk exports are disabled.')
+            else:
+                render_browser(domain, schema, go_to_question)
             st.subheader('Schema and relationships')
             def quote(s): return json.dumps(str(s))
             dot=['digraph G {','rankdir=LR; bgcolor="transparent"; node [shape=box style="rounded,filled" fillcolor="#e0f2fe" fontcolor="#16324f" color="#80b9d6"]; edge [color="#0284c7"];']
@@ -129,8 +182,8 @@ elif page == 'Database Explorer':
             dot.append('}'); st.graphviz_chart('\n'.join(dot)); st.caption('Relationship edges are shown when the extractor exposes recognized foreign-table fields; raw keys are available above.')
     except Exception as e: st.error(f'Schema inspection unavailable ({type(e).__name__}). Check database connection and backend imports.')
 else:
-    hero('QUERY INSPECTION','Query playground','Inspect recorded candidates or run a new question after the held-out experiment completes.')
-    mode=st.radio('Mode',['Recorded demonstration','Live generation'],horizontal=True,key='play_mode')
+    hero('QUERY INSPECTION','Query playground','Inspect recorded research candidates or run a new question using the configured AI provider.')
+    mode=st.radio('Mode',['Live generation'] if is_cloud_mode() else ['Recorded demonstration','Live generation'],horizontal=True,key='play_mode')
     record=None
     if mode=='Recorded demonstration':
         paths=sorted((EXP/'development'/'evaluation').glob('question_*.json'))
@@ -138,10 +191,10 @@ else:
         selected=st.selectbox('Recorded question',paths,format_func=lambda p:p.stem)
         record=read(selected)
     else:
-        if count('evaluation')<200: st.warning('Live generation is disabled until 200 held-out evaluation files exist to avoid competing with Ollama.'); st.stop()
+        if is_cloud_mode() and not cloud_live_authorized():
+            st.stop()
         try:
-            from src.database.benchmark_loader import get_database_ids
-            domain=st.selectbox('Database domain',available_domains(),key='play_domain'); question=st.text_area('Natural language question',key='play_question'); evidence=st.text_input('Optional context')
+            domain=st.selectbox('Database domain',available_domains(),key='play_domain'); question=st.text_area('Natural language question',key='play_question',max_chars=500 if is_cloud_mode() else None); evidence=st.text_input('Optional context',max_chars=500 if is_cloud_mode() else None)
             if st.button('Generate and evaluate',type='primary',disabled=not question.strip()):
                 st.session_state.pop('live_record', None)
                 st.session_state.pop('schema_answer', None)
@@ -153,12 +206,22 @@ else:
                 from src.validation.candidate_validator import validate_candidates
                 from src.execution.candidate_executor import execute_candidates
                 from src.agreement.agreement_pipeline import analyze_agreement
-                with st.status('Running five-candidate pipeline…',expanded=True) as status:
-                    st.write('Generating candidates'); r=generate_candidates({'question_id':-1,'db_id':domain,'question':question,'evidence':evidence,'difficulty':'custom'})
-                    st.write('Validating'); r=validate_candidates(r)
-                    st.write('Executing'); r=execute_candidates(r)
-                    st.write('Comparing results'); r=analyze_agreement(r)
-                    st.session_state['live_record']=r; status.update(label='Pipeline completed',state='complete')
+                reserved = False
+                if is_cloud_mode():
+                    reserved = reserve_demo_run()
+                    if not reserved:
+                        st.warning('Cloud demo is busy or its daily demo allowance is exhausted.')
+                        st.stop()
+                try:
+                    with st.status('Running five-candidate pipeline…',expanded=True) as status:
+                        st.write('Generating candidates'); r=generate_candidates({'question_id':-1,'db_id':domain,'question':question,'evidence':evidence,'difficulty':'custom'})
+                        st.write('Validating'); r=validate_candidates(r)
+                        st.write('Executing'); r=execute_candidates(r)
+                        st.write('Comparing results'); r=analyze_agreement(r)
+                        r['_cloud_demo_mode'] = is_cloud_mode(); st.session_state['live_record']=r; status.update(label='Pipeline completed',state='complete')
+                finally:
+                    if reserved:
+                        release_demo_run()
             schema_answer=st.session_state.get('schema_answer')
             if schema_answer and schema_answer[:2]==(domain,question) and not evidence.strip():
                 st.success('Schema information retrieved directly from the permitted domain.')
@@ -166,8 +229,9 @@ else:
                 st.caption('No AI-generated SQL executed. Agreement score is not applicable.')
                 st.stop()
             record=st.session_state.get('live_record')
+            if record and is_cloud_mode() and not record.get('_cloud_demo_mode'): record=None
             if record and (record.get('db_id'),record.get('question'),record.get('evidence') or '')!=(domain,question,evidence): record=None
-        except Exception as e: st.error(f'Live pipeline failed ({type(e).__name__}). Check local terminal and backend configuration.')
+        except Exception as e: st.error(f'Live pipeline failed ({type(e).__name__}). Check server logs and backend configuration.')
     if not record: st.stop()
     st.subheader(record.get('question','Query')); st.caption(record.get('db_id',''))
     agreement=record.get('agreement',{}); score=agreement.get('agreement_score',0)
@@ -176,7 +240,7 @@ else:
     decision=next((d for d in record.get('threshold_decisions',[]) if d.get('threshold')==t),None)
     if decision:
         accepted=decision.get('decision')=='ACCEPTED'
-        (st.success if accepted else st.warning)(('Answer accepted' if accepted else 'Not sure - Answer withheld')+' · '+str(decision.get('reason','')))
+        (st.success if accepted else st.warning)(('Answer accepted' if accepted else 'Not sure — Answer withheld')+' · '+str(decision.get('reason','')))
         if not accepted:
             explanations={'NO_VALID_CANDIDATES':'No candidate passed validation and execution. Inspect the details below or try a question about records in the selected domain.', 'INSUFFICIENT_AGREEMENT':'Not enough candidates returned matching results at this threshold.', 'TIED_GROUPS':'Multiple result groups tied; no answer was selected.'}
             st.info(explanations.get(decision.get('reason'),'The agreement acceptance rule was not satisfied.'))
@@ -188,5 +252,5 @@ else:
     for c in record.get('candidates',[]):
         ex=c.get('execution',{}); val=c.get('validation',{}); status=ex.get('status','UNKNOWN')
         with st.expander(f"Candidate {c.get('candidate_id')} · {status}"):
-            st.code(c.get('sql') or '-- No SQL generated',language='sql'); st.write('Validation:',val.get('checks',{})); st.write('Rejection:',val.get('rejection_reason')); st.write('Execution error:',ex.get('error')); st.write('Fingerprint:',ex.get('fingerprint')); st.write('Rows:',ex.get('row_count')); st.write('Execution seconds:',ex.get('execution_time_seconds'))
+            st.code(c.get('sql') or '-- No SQL generated',language='sql'); st.write('Validation:', 'See execution status' if is_cloud_mode() else val.get('checks',{})); st.write('Rejection:', 'Details hidden in cloud mode' if is_cloud_mode() and val.get('rejection_reason') else val.get('rejection_reason')); st.write('Execution error:', 'Details hidden in cloud mode' if is_cloud_mode() and ex.get('error') else ex.get('error')); st.write('Fingerprint:',ex.get('fingerprint')); st.write('Rows:',ex.get('row_count')); st.write('Execution seconds:',ex.get('execution_time_seconds'))
     st.caption('Agreement measures matching results, not semantic correctness. Recorded evaluations are not new model runs.')
